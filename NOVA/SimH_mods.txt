@@ -1,0 +1,669 @@
+---> refer to 'maint.txt' for system maintenance log
+
+
+regression of new SimH Nova + Eclipse support
+
+
+WARNINGS and	Must DETACH DSK to write out buffered image to disk
+Notes:		before quiting SimH application program or else
+		data will be lost.  Same for any other disks using the BUFFER
+		device attribute.
+
+		# delays needed for ZRDOS and probably others
+		# (DG device driver bugs)
+		# do not know whether seekDelay, cmdDelay or both is culprit
+		set  DZP  seekDelay  100
+		set  DZP  cmdDelay   100
+
+		delays needed for TTO (and PTR/PTP?) for RDOS and possibly DOS.
+
+		AOS 7.00 release does not support Kismet II (6124), only 6160 and 6161 Kismet I.
+
+ 		6214 does not work with AOS (BMC vs. DCH issue?) unmapped DKINT DFMTR works okay.
+
+		RDOS QTY driver broken (not ALM driver)  (Wild Hare patch)
+
+
+Notes:
+		ATTACH to TTI1 (input devices) for TELNET-session supported device duals.
+
+		ATTACH to TTI1 must occur before output sent to it (RDOS)
+
+		6026 uses MAPB
+
+
+Added MIPS meter
+	nova_clk.c
+	nova_cpu.c
+		total instruction counter
+
+	comment: clock must be started (S pulse) to work
+		deposit RTC MIPSSEC <integer>  to activate
+		default is no MIPS meter
+		RTC can not be SET RTC DISABLEd if MIPS meter active
+		EXAMINE RTC MIPS displays mips
+		MIPSSEC range of 0 - 60 seconds, 0 = disable MIPS meter
+	nova_dep.c
+
+
+Added Nova FPU support
+	added nova_fpu.h
+	added nova_fpu.c
+	nova_defs.h - FPU.<H,C> support code added;
+			DEV_{SET|CLR}_INTR(x) added for FPU
+	nova_sys.c - FPU devices, device table sorting,
+
+	BUSY set when FPU op is active
+	DONE set when error: OVF | UNF | MOF | <other>
+	BUSY/DONE cleared by IORST and ???
+	interrupt iff FPU int
+	PPM (Parallel Processing Mode) supported as a result of all FPU ops being done in one instruction time,
+		no parallel time, in current rev; timing tests might fail
+	assumes method to enable/disable FPU interrupt capability
+	(DG I/O model can support controller with BUSY + DONE but without interrupt capability)
+	Assumes BUSY, DONE, Inhibit Interrupts on DONE, and INTRrupt flags supported
+	BUSY never set by FPU code since ops are atomic operations in this code
+	DONE set when any of 4 error bits set (undocumented)
+	uses DEV_NOINT facility
+	add breakpoint facility, IR, PC, VM
+	add MAP A|B|C|D:<address> capability?
+	boot_device() for common peripheral booting (and DG OSes assume its side-effects)
+	disk device boot code now calls xxx_reset() before calling CPU BOOT code
+	PTP NoNULL option
+	DSK substantial rewrite,
+		new disk "standard"
+		does not use fxread/fxwrite due to non-little-endian byte swapping 
+		buffered or disk I/O
+		byte swap option
+		fixed size getting lost during set size
+	DZP
+		secret custom Zebra drive configuration
+	DZP, DEP, DSK, DZP
+		semi-new disk "standard"
+		buffered or disk I/O
+		byte swap option
+	MTA MAPB support
+	QTY/ALM update
+	IPT secret protection device support added (for ZRDOS 'C' compiler)
+
+CPU
+	[N|E]_PUSH/POP macros
+	{P|D}MEM_READ/WRITE macros (memory subsystem)
+	'dev_noint' added to interrupt system
+	numerous minor cleanups
+		properly masked INTA to interruptable devices
+		INTEN handling
+		DCH devices use macros
+		macro'izing
+	CPU boot ROM warning
+	fixed SKP testing sequence
+
+
+other mods
+
+	device table now displayed in relative device code sequence
+	64-bit instruction counter added to nova_cpu.c for support
+	standardize BUSY/DONE/NOINT/MASKED/INTREQ  display
+	DSK major code cleanup
+	new DEP disk driver (initial rev)
+
+
+modified (from SimH master):
+	nova_cpu.c
+	nova_clk.c
+	nova_def.h
+	nova_fpu.<c,h>
+
+makefile
+	added nova_fpu.c
+
+to do:
+	auto dev configure for various (matrix?)
+	document Nova FPU quirks and implementation
+	clean up UNIT_V_xxx for CPU types
+	cpu I/O implementation cleanups
+	*_defs.h extern "globals" and procedures
+	CPU NEXT/longjmp technique
+	common/consistent WH code license
+	new DEV structure (add DEV_ptr parameter)
+	new common I/O routines
+	I/O system "harmonization" - DEV def's, UNIT def's, BZ/DN/NOINT/DS/IRQ common display
+	LPT enhancements
+	NFPU/N4FPU/N3FPU diags, excluding PPM
+	CPU boot function - DG
+			- fixed DCH handling
+	MEMSIZE in CPU unit or separate variable?
+	simple PHYS memory subsystem
+		- unmapped
+		- mapped 
+	MAP memory subsystem
+	PIT support for all systems
+	#ifdef ECLIPSE FPU code in nova_cpu.c?
+	ENABLE/DISABLE FPUx should affect all FPU dev's
+	CPU update_cpu/fpu/mem/map() upon entry 
+	FPU and MAP harmonize variable size for SCP data display routines
+	SET CPU MEM=<number> instead of SET CPU 245K ???
+	SHOW CPU MEM
+	CPU 'E' breakpoint before or after instruction execution???
+	int32 vs uint32 in nova_cpu.c side-effects (especially for address calculations (uint16)(uint8) etc...)
+	WTF: SimH startup error for 	{ BRDATA (PCQ, pcq, 8, 16, PCQ_SIZE), REG_RO+REG_CIRC },
+					{ ORDATA (PCQP, pcq_p, 6), REG_HRO },
+	Descriptions of device reg entries
+	exam DEV state alignment
+	fix N4FPD1/N4FPD2 diag errors?
+	Dynamic display
+	SET RTC MIPS=<integer> register name (MIPSSEC?)
+	SHOW MAP MAPS display only maps appropriate for that  processor
+	fprintf_sym for INTEN does not <CR><LF>
+	FPU model set options; auto, manual
+	MAP model set options; auto, manual
+	command line MAP addressing capability (A:xxxx ??)
+	add devices ignore DIx instructions return 'nonexist' value
+	Eclipse ELDA/ESTA instructions not used for single-cycle instruction
+	pre-/post- IO trace routines use [new] device * for accessng name
+	clean up mapped I/O and MEM fault validity traps
+	WTF with DKP persistence???
+	INT, INTR, INTRQ for common device property?
+	include PIT device
+	cpu_violation cleanup (use map_violation for anything?)
+	optimize ECL instruction test at ALU point
+	emap_init() parameter for 2 or 4 pmaps, 2 or 4 dmaps
+	NOVA + MDV not recognized
+	_UNMAPPED_ONLY_ and _ONLY_NOVA_ support
+	BIRD support (or NOMAP) option
+	simplify FPU; fpu_model < 0 = use fpu_cnt (2 or 4) to determine, else use another technique
+	module eclipse1/2/3 + cis ==> eclipse? (1 and 2?)
+	Nova 840 FPU memory violation handling? (MAP_V_FPU)
+	SHOW CPU option display spacing/new lines
+	set ind_max based on CPU type (in setup)
+	CIS instructions non-interruptable (ECLMORT_S problems)
+	restore CIS.C as separate module from eclipse3.c?
+	TRC_xxx on each device
+	DEV_SET_DONE( devp->xxxx ) for device drivers
+	TRC_xxx uses devp-> name
+	DxP_TRACE_XXX or DxP_DEBUG_xxx standard in drivers?
+	DG_BIT(x) and DG_BITx, SET/CLR_BIT macros
+	DZP skeleton
+	DG/RDOS IMOVE utility has DCH violations (16 octal words, trying to load .SV file offset???)
+	DZP	571 secret
+		memory buffering option
+		performance enhancement - buffering, multi-sector buffering (a la Wild Hare driver)
+		cleanup + license
+		trace seek vs I/O
+		6214 does not work with AOS (BMC vs. DCH issue?) unmapped DKINT DFMTR works okay.
+	DEP	cleanup per DZP
+		debug -> trace>, or go back to trace?
+	DKP	cleanup per DZP
+	DSK	cleanup per DZP
+	check for all device ignored DIx return 0, not non-existent memory
+	all devices static'ize local procedures
+	MTA	buffering(?)
+		byte swap
+		sequential, fixed-length block, I/O
+	Disks
+		dxx_ma memory mask
+		dxx_ma controller memory address mask
+		DRIVE_FLAGS common
+		error handling for read/write common
+		fxread/fread, fxwrite/fwrite versus new disk_xxxx common
+		static routines 
+		correct unit capacity on attach/detach
+		dxx_stopioe handling
+		buffering code avoiding fread/fwrite
+		_mod and _reg option order
+		capacity calculation + display
+		_trace vs. _debug
+		appropriate cylinder masks
+		"everything else" disk cleanup/streamline (common read/write/verify?)
+		cylinder mask
+	5.25" floppy support for DEP?
+	CPU NOVA disable devices MAP, MAP1, FPU<,1,2>
+	consistent CR, noCR type attributes for serial devices
+	TTO consistent with common character output device handling(?)
+	TTI consistent with common character output [input?] device handling(?)
+	DKP/DSK/DZP/DEP ma+1 masking, DCH B map mask?
+	QTY/ALM line checking loop optimization(s)!
+	ALM modem support
+	MTA: 4030, 6020, 6026, 6125 model support.
+	LPT: add model numbers to MOD. (AOS-style LPA/LPB/LPC/LPD)
+
+
+$$$$
+
+Fixme:
+	STK clear when MAP interrupt?
+	better SCP error message SET RTC DISABLE, eh?
+	Unknown I/O instruction displays wrong instruction  M[PC] rather than M[PC-1]
+	CIS EDIT instruction interrupt trap (ECLMORT_S problems) - made EDIT non-interruptable as temporary fix
+	DCH read/write violation handling: Nova 840, Nova 3/D, Nova 4/X, Eclipses (and DG/RDOS IMOVE program bug!)
+	DOS 3.50 6045 boot writer seeks to cylinder 256., not 0. ?!?
+	DKP ma + 1 mask?
+	ECLMORT_L older version POPB + LMP LEF/TRAP test problem
+
+
+Future:
+	buffering option for larger disks (> DSK size)
+	Zebra driver
+	Desk'Gen DA diskette controller (5.25" floppy)
+
+
+Mew features include:
+
+	- CPUs supported
+				Nova	Nova 3	Nova 4
+		MDV		  O	  X	  X
+		64KW		  O	  .	  .
+		STK		  .	  X	  X
+		BYT		  .	  .	  X
+		MDVS		  .	  .	  X
+		MAP		  O	  O	  O
+				(N/840)
+
+				. = not supported
+				O = optional
+				X = supported
+
+	    User Feature
+
+		Nova		Nova (except non-existent memory), SuperNova, 12xx, 8xx, 2
+		Nova 3
+		Nova 4		Nova 4/S
+
+	- MIPS meter
+	- NFPU (non-PPM?)
+	- power fail support
+	- added BUSY|DONE|<no interrupt> capbility
+	- _UNMAPPED_SYSTEM_ONLY_ for unmapped Nova, Nova 3, Nova 4 systems only
+	- 'noexistant' for original Nova memory quirk handling
+	- SHOW MAP { MAPS | DEVS }
+
+
+			DG Special Device Names
+
+	MAP		Nova 840	Nova 3, Nova 4		Eclipse
+
+		002	MMPU		MAP			ERCC
+		003	 --		MAP1			MAP
+
+	FPU
+		074	FPU1		FPU1
+		075	FPU2		FPU2
+		076	FPU		FPU
+
+
+Test Procedures
+
+	Nova
+
+	Nova 4		Nova 4/S (unmapped)
+
+				ADES	SET     CPU  Nova4
+					disable DSK
+
+					N4IOD gives error due to processor speed difference
+						break into SCP,
+						RUN  77777
+						to continue tests
+
+
+
+preliminary timing
+
+		NMORT_S.ab   (all tests)
+		N3MORT_S.ab  (all tests)
+		Debian (Linux under Win 10)
+		GCC C++ 8.3.0
+		-O0
+		-O2
+		set RTC MIPS=5
+		Dell XPS 13, I5, laptop, Win 10 64-bit
+
+						MIPS
+	memory				Nova		Nova 4
+	model
+
+	unmapped	debug		~  49		~  47
+			optimized	~ 118		~ 116
+
+	mapped		debug		~  39		~  38
+			optimized	~ 100		~  99
+
+
+
+Visual Studio issues
+
+	#defines	GIT_xxxx
+	link: unused libraries
+	nova_fpu.c
+	nova_map.c
+
+
+SimH 3.5 regression development platform - VC++ 6 and Boundschecker for better dev(?)
+
+
+
+
+
+violation handling options
+
+
+To add Eclipse
+	eclipse1.c
+	eclipse2.c
+	eclipse3.c
+	nova_cis.c
+
+
+
+Alpha Release Configurations
+----------------------------
+
+	DKP0
+	DKP0.4231.XRDOS.raw
+
+		NRDOS.DR
+		ZRDOS.DR
+
+
+Caution:	SimH must be running to honour TCP/IP connections
+		(else network connect timeouts will be encountered)
+
+
+
+
+
+
+	DOS (original)
+	RDOS	URDOS
+		MRDOS
+		NRDOS
+		ZRDOS
+	       [TRDOS?]
+	AOS
+	DG/RDOS
+	MP/OS
+	MP/AOS
+
+	DISCOS
+	TSS
+	NANOS
+	IRIS
+	BITS
+	MCS BASIC
+	ICOS
+	INFOS
+	RMX/RDOS
+	Calma DOS
+	Eclix
+
+	MASM
+	ALGOL
+	FIV
+	F5
+	XBASIC
+	BBASIC
+	ICOBOL
+	PL/1
+	DG/L
+	F77
+	COBOL
+	SP Pascal
+	MP Pascal
+	RPG II
+	IDEA
+
+	IPT C' - ZRDOS
+	Creativity
+	Blast
+	MPL
+	C-SCRIPT
+	RDS Pascal
+	Rhintek Pascal
+	FORTH
+
+	SuperComp
+	20/20
+	CompuCalc
+	Word Perfect
+	TIPS
+	Tracer
+	Lancaster Pascal
+	AcuCOBOL
+	LISP
+
+	SE tapes
+	Star Trek 
+	Adventure
+	Chess, Ostrich
+	Chess, SHRDLU
+	Maze
+	Cylon
+
+
+
+			Configuration and Test Matrix
+			=============================
+
+	 OS	Type	Rev		CPU		DISK
+	---	----	---		---		----
+	DOS		5.0
+					Nova		4047	D31 (Diablo 31)
+
+	RDOS	URDOS	7.60		Nova		6067	Zebra	
+		MRDOS	7.60*		Nova 840	6067	Zebra
+		NRDOS	7.60		Nova 4/X	6067	Zebra
+		ZRDOS	7.60		Eclipse S/140	6067	Zebra
+
+	DOS		3.50		Nova 3		?
+
+	DG/RDOS		3.00		Eclipse S/140	6067	Zebra
+
+	AOS		7.00		Eclipse S/140	6067	Zebra
+
+	MP/OS		3.21		Nova 4		?
+
+	MP/AOS		2.00		Eclipse S/140	?
+
+
+	* Data General did not have an RDOS 7.60 release for the Nova 840;
+	  Wild Hare Computer Systems created this 7.60 release.
+
+
+	Wild Hare Computer Systems, Inc., announces the introduction of support
+	for all major Data General Nova and 16-bit Eclipse computers into the open
+	source SimH project.
+
+	Wild Hare donated commercial code base lets a single program emulate 
+	any of the major Nova and Eclipse systems and the corresponding standard
+	DG peripherals.
+
+	Nova
+	-----
+	Nova		original Nova
+			SuperNova
+			Nova 1200
+			Nova 800
+			Nova 2
+	Nova 64K	Nova with 3rd-party 64 KW addressing support
+	Nova 840	Nova 840, Nova 830
+	Nova 3		Nova 3
+	Nova 3/D	Mapped Nova 3
+	Nova 4		Nova 4/C, Nova 4/S
+	Nova 4/X	mapped Nova 4/X
+
+
+	Eclipse
+	-------------
+	Eclipse S/130	
+	Eclipse C/140
+	Eclipse S/140
+	Eclipse S/120
+
+
+	Release
+
+		considered alpha release
+
+		single executable that supports all Nova and Eclipse configurations
+
+		disk container file for all sample operating systems
+
+		uses standard SimH procedures
+
+		extensive new features and enhancements
+
+
+	Roadmap
+
+		DOS		original DOS for all Novas (1970)
+
+		RDOS	URDOS	unmapped Novas
+			MRDOS	mapped Nova 840 (and 830)
+			NRDOS	Nova 3/D, Nova 4/X
+			ZRDOS	Eclipse S/130, C/150, S/140,
+			TRDOS	S/120
+
+		DG/RDOS		All Eclipses
+
+		AOS		All Eclipses
+
+		MP/OS		Nova 4
+
+		MP/AOS		All Eclipses
+
+
+
+
+		Language		URDOS	MRDOS	NRDOS	ZRDOS		AOS
+		-----------		-----	-----	-----	-----		---
+		ASM			X	X	X	X
+		MAC			X	X	X	X		X
+		ALGOL			X	X	X	X
+		FORTRAN IV		X	X	X	X		X
+		FORTRAN 5		T	T	T	X		X
+		Extended BASIC		X	X	X	X		X
+		Business BASIC		X	X	X	X		X
+		DG/L			T	T	T	X		X
+		ICOBOL					X	X		X
+
+		FORTRAN 77							X
+		SP Pascal							X
+		MP Pascal							X
+		COBOL								X
+
+
+		T = run programs on Target OS, but not develop on target OS
+		
+
+
+	AOS Notes
+
+		Patching is daunting - where is the UPDATE_7.xx.CLI script?
+		@CON1 is TTO1/TTI1 - it works!  (<control/C/B> may terminate top level though)
+			PROCESS/DEF/IOC=@CON1  :CLI    is Q & D way to start separate CLI process
+			CHAR/hardcopy/NAS/CPL=166
+			console output performance test command such as DIR :UTIL  then  TYPE 0+ (,,,,,,,,,,,,,,,,,,,,,,,,,...)
+		TPA and TRA are PTP and PTR respectively
+		Q & D multi-user startup
+			PROC/DIR=@/DEF/NAME=EXEC EXEC
+			CONTROL @EXEC ENABLE/ALL
+
+
+Relative Performanc: AOS  (CON0, CON1, CON2, UP, logged in, idle)
+
+	Win (10)	32 MIPS
+	Win/Debian (10)	48 MIPS
+
+	RaPi 4		18 MIPS
+	RaPi 3 A+	 8 MIPS
+	RaPi Zero W	 4 MIPS
+
+
+==========================================================
+
+Missing
+	093-400003-01	MP/Pascal Programmers Reference Manual (MP/OS, AOS)
+
+Bad Tape
+	071-000382-07	AOS MP/Pascal 3.1 (or any other release please!)
+	071-000403-02	MN_MP-FORTRAN_IV_ST_rev_3.00__3778-30__1979-1984.9trk.bad
+
+MP/OS
+    software
+	Business Basic
+	ICOBOL
+    documentation
+
+	093-400003-01	MP/Pascal Programmer's Reference
+
+
+-----------------------------
+MP/OS Rev. 3.20 Documentation
+
+	069-400000-01	Introduction to MP/OS
+	069-400001-00	Installing Your Microproducts System
+	069-400002-01	MP/OS Reference Card, Programmer's Reference Series
+	093-400000-01	Learning to Use MP/OS
+	093-400001-02	MP/OS System Programmer's Reference
+	093-400002-01	MP/OS Utilities Reference
+	093-400011-00	MPT Software System Guide
+	093-400006-00	Loading Your MP/OS System
+
+	085-000109-10	MP/OS Revision 3.20 Release Notice Sept-1982
+
+	Languages
+		MP/Pascal               
+		MP/Fortran              
+		MP/BASIC                
+		MP/COBOL		(missing)
+		MP/ISAM                 
+		MP/Business BASIC	(missing)
+		MP/RJE80
+		MP/3270
+		MSCP
+
+-------------------------------
+DG/RDOS Rev. 3.00 Documentation
+
+	  069-400011-00	Introduction to RDOS
+	* 069-400017-01	RDOS/DOS Superedit Text Editor
+	* 069-400019-01	RDOS/DOS Assembly Language and Program Utilities
+	* 069-400020-01	RDOS/DOS Debugging Utilities
+	  093-000470-03	How to Generate and Run DG/RDOS
+	  093-000471-00	Using the DG/RDOS Command Line Interpreter
+	* 093-400027-01	RDOS System Reference
+	
+	* This manual is identical in content to its predecessor (part number
+	  xxx-xxxxxx-00).  Only the cover has changed.
+
+
+---------------------------
+AOS Rev. 7.00 Documentation
+
+	069-000016-01	Introduction to AOS
+	069-000018-02	Learning to Use Your AOS System
+	069-000020-00	AOS Software Documentation Guide
+	085-000052-13	AOS Release Notice
+	093-000120-05	AOS Programmer's Manual
+	093-000122-07	Command Line Interpreter User's Manual (AOS,AOS/VS)
+	093-000150-02	AOS & AOS/VS User's Handbook
+	093-000190-03	AOS Binder User's Manual
+	093-000191-02	AOS Shared Library Builder User's Manual
+	093-000192-04	AOS Macroassembler Reference Manual
+	093-000195-03	AOS Debugger and Disk File Editor User's Manual
+	093-000197-03	Speed Text Editor User's Manual (AOS,AOS/VS)
+	093-000217-06	How to Generate and Run AOS
+	093-000218-01	AOS Linedit Text Editor User's Manual
+	093-000230-01	Binder for AOS & AOS/VS User's Handbook
+	093-000249-02	SED Text Editor User's Manual (AOS and AOS/VS)
+	093-000254-02	AOS Link and Library File Editor User's Manual
+
+-------------------------------
+-----
+[original] DOS Rev. 05 Documentation
+
+	093-000048-06	DOS_Disk_Operating_System_Users_Manual__1970_1972-Apr
+	093-000063-01	DOS_rev_05_Release_Notice__1972-Apr
+	093-000076-00	DOS_Operators_Guide__1972-Jan
+	Product_Brief	Nova_DOS_Disc_Operating_System__1971
+
